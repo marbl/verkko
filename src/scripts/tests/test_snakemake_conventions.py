@@ -321,6 +321,13 @@ printf 'q\\t1\\t0\\t1\\t+\\tr\\t1\\t0\\t1\\t1\\t49999\\t1\\tid:f:1\\n' >> "$outp
         self.assertIn('if [ "{wildcards.consensus_dir}" = "07-consensus" ]', combine)
         self.assertIn("for xx in assembly.*.fasta", publish)
 
+    def test_reused_layout_rule_is_not_grouped_across_stages(self):
+        """Do not atomically group stage 6 with its stage-10 rule instance."""
+        rules = dict(rule_blocks(SNAKEFILES / "6-layoutContigs.sm"))
+        self.assertNotIn("group:", rules["generateLayoutContigsInputs"])
+        self.assertNotIn("group:", rules["layoutContigs"])
+        self.assertIn("06-layoutContigs|10-consensus", rules["layoutContigs"])
+
     def test_loimi_build_and_consensus_modes_are_integrated(self):
         """The parent build and both consensus passes use the Loimi interface."""
         makefile = (SOURCE_ROOT / "Makefile").read_text()
@@ -343,14 +350,18 @@ printf 'q\\t1\\t0\\t1\\t+\\tr\\t1\\t0\\t1\\t1\\t49999\\t1\\tid:f:1\\n' >> "$outp
         self.assertNotIn("template.names", consensus)
         self.assertNotIn("template.tigName", consensus)
         self.assertIn("join_segments.py", consensus)
-        self.assertIn("../{input.graph} ./packages/part{wildcards.nnnn}.gaf -", consensus)
+        # Each subset of paths must use the graph for its unitig namespace.
+        self.assertIn("for prefix in utig1 utig2 utig4; do", consensus)
+        for prefix, graph in (("utig1", "graph1"), ("utig2", "graph2"), ("utig4", "graph4")):
+            self.assertIn(f'{prefix}) graph="../"{{input.{graph}}}', consensus)
+        self.assertIn(r'"\$graph" ./packages/part{wildcards.nnnn}.subset.gaf -', consensus)
         self.assertIn("fasta_combine.py rename -", consensus)
         self.assertIn("{params.SEQTK} hpc -", consensus)
         self.assertIn("scripts/join_segments.py", manifest)
         self.assertGreaterEqual(consensus.count("nnnn = '[0-9]+'"), 2)
         self.assertIn("{VERKKO}/bin/hpc-consensus", consensus)
         self.assertIn('--tier "LA=hifi_m*"', consensus)
-        self.assertIn('--tier "LAO=hifi_[0-9a-ln-z]*"', consensus)
+        self.assertIn('--tier "LAO=hifi_[0-9a-ln-zA-Z]*"', consensus)
         self.assertIn('--tier "UL=ont_*"', consensus)
         self.assertIn(
             "loimi/models/revio.run-model.tsv -> ../lib/verkko/data/loimi/revio.run-model.tsv",
@@ -366,7 +377,10 @@ printf 'q\\t1\\t0\\t1\\t+\\tr\\t1\\t0\\t1\\t1\\t49999\\t1\\tid:f:1\\n' >> "$outp
         )
         self.assertIn("template-offsets.tsv models.tsv", consensus)
         self.assertIn('mode="--no-extend-ends"', consensus)
-        self.assertIn('mode="--polish-non-hpc --extend-ends"', consensus)
+        self.assertIn(
+            'mode="--polish-non-hpc --extend-ends --repeat-refine --repeat-max-window 10000"',
+            consensus,
+        )
         self.assertIn('cram="--cram {params.cram}"', consensus)
         self.assertIn("run-calls.tsv summary.json template-offsets.tsv", consensus)
         untip = (SNAKEFILES / "5-untip.sm").read_text()
