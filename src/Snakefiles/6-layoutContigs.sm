@@ -69,8 +69,6 @@ rule generateLayoutContigsInputs:
         n_cpus = int(config['lay_n_cpus']),
         mem_gb = lambda wildcards, input, attempt: getMemoryRequest(attempt, 'lay'),
         time_h = lambda wildcards, input, attempt: getTimeRequest(attempt, 'lay')
-    group:
-        'layoutGroup'
     shell:
         '''
 cd 06-layoutContigs
@@ -162,8 +160,6 @@ rule layoutContigs:
         n_cpus = int(config['lay_n_cpus']),
         mem_gb = lambda wildcards, input, attempt: getMemoryRequest(attempt, 'lay'),
         time_h = lambda wildcards, input, attempt: getTimeRequest(attempt, 'lay')
-    group:
-        'layoutGroup'
     shell:
         '''
 cd {wildcards.layout_dir}

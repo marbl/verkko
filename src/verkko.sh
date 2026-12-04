@@ -791,7 +791,7 @@ if [ "x$winnowmap" != "x" ]; then
 fi
 
 if [ "x$minibwa" = "x" ] ; then
-  minibwa=${verkko}/bin/bwa
+  minibwa=${verkko}/bin/minibwa
 fi
 if [ ! -e $minibwa ] ; then
   minibwa=$(which minibwa 2>/dev/null)
