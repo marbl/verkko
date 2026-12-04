@@ -90,7 +90,9 @@ rule generateConsensusTemplate:
         report   = rules.buildPackages.output.packreport,
         rename   = rules.generateConsensusTemplateMappings.output.rename,
         paths    = consensusTemplatePaths,
-        graph    = rules.verkko.input.graph
+        graph1   = rules.processONT.output.gapped_graph,
+        graph2   = rules.processONT.output.graph,
+        graph4   = rules.verkko.input.graph
     output:
         template = '{consensus_dir}/packages/part{nnnn}.template-hpc.fasta'
     log:
@@ -144,12 +146,33 @@ awk 'BEGIN {{ print "name\\tpath" }}
   > ./packages/part{wildcards.nnnn}.gaf
 test -s ./packages/part{wildcards.nnnn}.gaf
 
-{PYTHON} {VERKKO}/scripts/join_segments.py \\
-  ../{input.graph} ./packages/part{wildcards.nnnn}.gaf - \\
-| {PYTHON} {VERKKO}/scripts/fasta_combine.py rename - \\
-    ./packages/part{wildcards.nnnn}.ids.rename - \\
-| {params.SEQTK} hpc - \\
-> ../{output.template}.WORKING
+# Truncate once; append each matching group's output below.
+: > ../{output.template}.WORKING
+
+for prefix in utig1 utig2 utig4; do
+   case "\$prefix" in
+      utig1) graph="../"{input.graph1} ;;
+      utig2) graph="../"{input.graph2} ;;
+      utig4) graph="../"{input.graph4} ;;
+   esac
+
+   # Match the path column (column 6), not query names or tags.
+   awk -F '\t' -v p="\$prefix" 'index(\$2, p) > 0' \
+       ./packages/part{wildcards.nnnn}.gaf > ./packages/part{wildcards.nnnn}.subset.gaf
+
+   # Skip groups with no matching paths.
+   if [[ ! -s ./packages/part{wildcards.nnnn}.subset.gaf ]]; then
+      continue
+   fi
+
+   echo "Building template from \$graph for \$prefix"
+   {PYTHON} {VERKKO}/scripts/join_segments.py \\
+     "\$graph" ./packages/part{wildcards.nnnn}.subset.gaf - \\
+   | {PYTHON} {VERKKO}/scripts/fasta_combine.py rename - \\
+       ./packages/part{wildcards.nnnn}.ids.rename - \\
+   | {params.SEQTK} hpc - \\
+   >> ../{output.template}.WORKING
+done
 
 test -s ../{output.template}.WORKING
 mv ../{output.template}.WORKING ../{output.template}

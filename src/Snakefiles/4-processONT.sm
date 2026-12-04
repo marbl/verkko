@@ -35,6 +35,7 @@ rule processONT:
        tip_paths        = rules.combineTipsONT.output.alignments
     output:
        graph            = '04-processONT/unitig-unrolled-ont-resolved.gfa',
+       gapped_graph     = '04-processONT/gapped-unitig-unrolled-hifi-resolved.gfa',
        ont_align        = '04-processONT/alns-ont-mapqfilter.gaf',
        ont_gap_align    = '04-processONT/gaps-ont.gaf',
        ont_node_cov     = '04-processONT/nodecovs-ont.csv'
@@ -90,7 +91,7 @@ cat alns-ont-nogap-2.gaf alns-ont-gap1.gaf alns-ont-gap2.gaf | {PYTHON} {VERKKO}
 
 {PYTHON} {VERKKO}/scripts/insert_aln_gaps.py gapped-twice-unitig-unrolled-hifi-resolved.gfa alns-cut-trim.gaf 10 100 alns-ont-nogap-3.gaf alns-ont-gap3.gaf gapcut o > gapped-thrice-unitig-unrolled-hifi-resolved.gfa
 
-{PYTHON} {VERKKO}/scripts/insert_aln_gaps.py gapped-thrice-unitig-unrolled-hifi-resolved.gfa alns-ont-nogap-3.gaf 2 0 alns-ont-nogap.gaf alns-ont-gap4.gaf gapextra1 o > gapped-unitig-unrolled-hifi-resolved.gfa
+{PYTHON} {VERKKO}/scripts/insert_aln_gaps.py gapped-thrice-unitig-unrolled-hifi-resolved.gfa alns-ont-nogap-3.gaf 2 0 alns-ont-nogap.gaf alns-ont-gap4.gaf gapextra1 o > ../{output.gapped_graph}
 
 cat alns-ont-gap1.gaf alns-ont-gap2.gaf alns-ont-gap3.gaf alns-ont-gap4.gaf > ../{output.ont_gap_align}
 
@@ -99,11 +100,11 @@ cat alns-ont-gap1.gaf alns-ont-gap2.gaf alns-ont-gap3.gaf alns-ont-gap4.gaf > ..
 
 echo ""
 echo Step 2b
-cat alns-ont-nogap.gaf ../{output.ont_gap_align} | awk -F "\\t" '{{if (\$4-\$3 >= \$2*0.8 && \$12 >= 20) print;}}' | {PYTHON} {VERKKO}/scripts/trim_dbg_alignment.py gapped-unitig-unrolled-hifi-resolved.gfa 1500 > alns-ont-filter-trim.gaf
+cat alns-ont-nogap.gaf ../{output.ont_gap_align} | awk -F "\\t" '{{if (\$4-\$3 >= \$2*0.8 && \$12 >= 20) print;}}' | {PYTHON} {VERKKO}/scripts/trim_dbg_alignment.py ../{output.gapped_graph} 1500 > alns-ont-filter-trim.gaf
 
 echo ""
 echo Step 2c
-{PYTHON} {VERKKO}/scripts/calculate_coverage.py gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+{PYTHON} {VERKKO}/scripts/calculate_coverage.py ../{output.gapped_graph} \\\\
   < alns-ont-filter-trim.gaf \\\\
   > ../{output.ont_node_cov}
 
@@ -140,12 +141,12 @@ cat {params.maps} \\\\
 # unitig-unrolled-hifi-resolved.gfa
 # gapped-unitig-unrolled-hifi-resolved.gfa
 
-grep -h '^L' {params.graphs} gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+grep -h '^L' {params.graphs} ../{output.gapped_graph} \\\\
   > combined-edges-uniques.gfa
 
 # this used to have grep -v \*
 #
-cat {params.graphs} gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+cat {params.graphs} ../{output.gapped_graph} \\\\
 | \\\\
 awk 'BEGIN \\\\
      {{ \\\\
@@ -158,7 +159,7 @@ awk 'BEGIN \\\\
   > nodelens-uniques.txt
 
 {PYTHON} {VERKKO}/scripts/get_original_coverage.py \\\\
-  gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+  ../{output.gapped_graph} \\\\
   combined-nodemap-uniques.txt \\\\
   combined-edges-uniques.gfa \\\\
   nodelens-uniques.txt \\\\
@@ -181,13 +182,13 @@ echo ""
 echo Solid ont coverage \$ont_solid_cov and hifi \$hifi_solid_cov
 
 {PYTHON} {VERKKO}/scripts/estimate_unique_local.py \\\\
-  gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+  ../{output.gapped_graph} \\\\
   hifi-nodecov-gapped-unitig-unrolled-hifi-resolved.csv \\\\
   alns-ont-filter-trim.gaf 100000 \$ont_solid_cov 0.8 \\\\
 > unique_nodes_ont_coverage.txt
 
 {PYTHON} {VERKKO}/scripts/remove_contained_spurious_uniques.py \\\\
-  gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+  ../{output.gapped_graph} \\\\
   paths.txt \\\\
   unique_nodes_ont_coverage.txt \\\\
   5 0.4 20 \\\\
@@ -200,12 +201,12 @@ echo Solid ont coverage \$ont_solid_cov and hifi \$hifi_solid_cov
 
 echo ""
 echo Step 4a
-{PYTHON} {VERKKO}/scripts/fix_diploid_unique_nodes.py unique_nodes_ont_removecontained.txt alns-ont-filter-trim.gaf hifi-nodecov-gapped-unitig-unrolled-hifi-resolved.csv nodecovs-ont.csv gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+{PYTHON} {VERKKO}/scripts/fix_diploid_unique_nodes.py unique_nodes_ont_removecontained.txt alns-ont-filter-trim.gaf hifi-nodecov-gapped-unitig-unrolled-hifi-resolved.csv nodecovs-ont.csv ../{output.gapped_graph} \\\\
   > unique_nodes_diploidfix.txt
 
 echo ""
 echo Step 4b
-{PYTHON} {VERKKO}/scripts/add_hairpin_uniques.py unique_nodes_diploidfix.txt hifi-nodecov-gapped-unitig-unrolled-hifi-resolved.csv < gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+{PYTHON} {VERKKO}/scripts/add_hairpin_uniques.py unique_nodes_diploidfix.txt hifi-nodecov-gapped-unitig-unrolled-hifi-resolved.csv < ../{output.gapped_graph} \\\\
   > unique_nodes_hairpinfix.txt
 
 echo ""
@@ -237,7 +238,7 @@ echo Step 7b
 echo ""
 echo Step 8
 {PYTHON} {VERKKO}/scripts/remove_crosslink_paths.py \\\\
-  gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+  ../{output.gapped_graph} \\\\
   unique_nodes_ont.txt \\\\
   bridging_seq_picked_all.txt \\\\
   bridges.txt \\\\
@@ -248,7 +249,7 @@ echo ""
 echo Step 9
 {PYTHON} {VERKKO}/scripts/fix_diploid_paths.py \\\\
   unique_nodes_ont.txt \\\\
-  gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+  ../{output.gapped_graph} \\\\
   bridges_fixcrosslink.txt \\\\
   bridges.txt \\\\
   3 \\\\
@@ -266,7 +267,7 @@ echo ""
 echo Step 11
 {PYTHON} {VERKKO}/scripts/forbid_unbridged_tangles.py \\\\
   unique_nodes_ont.txt \\\\
-  gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+  ../{output.gapped_graph} \\\\
   bridging_seq_forbidden.txt \\\\
   bridging_seq_picked.txt \\\\
   paths.txt \\\\
@@ -278,7 +279,7 @@ echo Step 11
 
 echo ""
 echo Step 12
-{PYTHON} {VERKKO}/scripts/connect_uniques.py gapped-unitig-unrolled-hifi-resolved.gfa forbidden_ends.txt bridging_seq_picked.txt unique_nodes_ont.txt \\\\
+{PYTHON} {VERKKO}/scripts/connect_uniques.py ../{output.gapped_graph} forbidden_ends.txt bridging_seq_picked.txt unique_nodes_ont.txt \\\\
   > connected.gfa \\\\
  2> connected.gfa.err     #  It writes lots of chatter!
 
@@ -292,7 +293,7 @@ echo ""
 echo Step 14
 {PYTHON} {VERKKO}/scripts/get_bridge_mapping.py \\\\
   normal-connected.gfa \\\\
-  gapped-unitig-unrolled-hifi-resolved.gfa \\\\
+  ../{output.gapped_graph} \\\\
   > bridge_mapping.txt
 
 echo ""

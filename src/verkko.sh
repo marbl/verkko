@@ -1437,7 +1437,11 @@ if [ "x$cnspaths" != "x" ] ; then
        cp -p ${cnsassembly}/05-untip/combined-nodemap-final.txt                                      ${outd}/05-untip/combined-nodemap-final.txt
        cp -p ${cnsassembly}/05-untip/nodelens-final.txt                                              ${outd}/05-untip/nodelens-final.txt
     fi
-
+    if [ ! -e "${outd}/04-processONT" ]; then
+       mkdir ${outd}/04-processONT
+       cp -p ${cnsassembly}/04-processONT/gapped-unitig-unrolled-hifi-resolved.gfa ${outd}/04-processONT/gapped-unitig-unrolled-hifi-resolved.gfa
+       cp -p ${cnsassembly}/04-processONT/unitig-unrolled-ont-resolved.gfa         ${outd}/04-processONT/unitig-unrolled-ont-resolved.gfa
+    fi
     if [ ! -e "${outd}/06-layoutContigs" ] ; then
         mkdir ${outd}/06-layoutContigs
         cp ${cnsassembly}/06-layoutContigs/combined-nodemap.txt     ${outd}/06-layoutContigs/combined-nodemap.txt
