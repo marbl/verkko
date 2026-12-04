@@ -4,11 +4,11 @@ Verkko is a hybrid genome assembly pipeline developed for
 telomere-to-telomere assembly of accurate long reads (PacBio HiFi, Oxford Nanopore Duplex, [HERRO](https://github.com/lbcb-sci/herro) or [Hifiasm](https://github.com/chhylp123/hifiasm?tab=readme-ov-file#ontonly) corrected Oxford Nanopore Simplex) and Oxford Nanopore ultra-long reads.
 Verkko is Finnish for net, mesh and graph.
 
-Verkko uses Canu to correct remaining errors in the reads, builds a
-multiplex de Bruijn graph using MBG, aligns the Oxford Nanopore reads to the
-graph using GraphAligner, progressively resolves loops and tangles first with
+Verkko uses [https://github.com/marbl/canu](Canu) to correct remaining errors in the reads, builds a
+multiplex de Bruijn graph using [https://github.com/maickrau/MBG](MBG), aligns the Oxford Nanopore reads to the
+graph using [https://github.com/maickrau/graphaligner](GraphAligner), progressively resolves loops and tangles first with
 the HiFi reads then with the aligned Oxford Nanopore reads, and finally
-creates contig consensus sequences using Canu's consensus module.
+creates contig consensus sequences using the [https://github.com/marbl/loimi](loimi) consensus module.
 
 ## Table of contents
 - [Install](#install)
