@@ -93,6 +93,8 @@ rule generateConsensusTemplate:
         graph    = rules.verkko.input.graph
     output:
         template = '{consensus_dir}/packages/part{nnnn}.template-hpc.fasta'
+    log:
+        err      = '{consensus_dir}/packages/part{nnnn}.template.err'
     params:
         SEQTK = config.get('SEQTK') or f"{VERKKO}/bin/seqtk"
     wildcard_constraints:
@@ -154,7 +156,7 @@ mv ../{output.template}.WORKING ../{output.template}
 EOF
 
 chmod +x ./packages/part{wildcards.nnnn}.template.sh
-./packages/part{wildcards.nnnn}.template.sh
+./packages/part{wildcards.nnnn}.template.sh > ../{log.err} 2>&1
         '''
 
 
@@ -200,7 +202,7 @@ if [ '{params.quick}' = 'True' ]; then
    mode="--no-extend-ends"
    cram=""
 else
-   mode="--polish-non-hpc --extend-ends"
+   mode="--polish-non-hpc --extend-ends --repeat-refine --repeat-max-window 10000"
    if [ -n '{params.cram}' ]; then
       cram="--cram {params.cram}"
    else
@@ -222,7 +224,7 @@ if {VERKKO}/bin/hpc-consensus \\
     --output {params.output} \\
     --threads {threads} \\
     --tier "LA=hifi_m*" \\
-    --tier "LAO=hifi_[0-9a-ln-z]*" \\
+    --tier "LAO=hifi_[0-9a-ln-zA-Z]*" \\
     --tier "UL=ont_*" \\
     --tier-model "LA={input.la_model}" \\
     \$mode \\
