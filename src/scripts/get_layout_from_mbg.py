@@ -19,6 +19,7 @@ paths_file = sys.argv[4]
 nodelens_file = sys.argv[5]
 layout_output = sys.argv[6]
 layscf_output = sys.argv[7]
+offset_output = sys.argv[8] if len(sys.argv) > 8 else None
 
 MAX_GAP_SIZE = 100000
 min_contig_no_trim = 500000
@@ -546,6 +547,9 @@ for readname in read_clusters:
 		read_actual_contigs[readname].add(line[0])
 
 tig_layout_file = open(f"{layout_output}", mode="w")
+offset_file = open(offset_output, "w") if offset_output else None
+if offset_file:
+	print("piece,template_offset_hpc,template_hpc_length", file=offset_file)
 scf_layout_file = open(f"{layscf_output}", mode="w")
 nul_layout_file = open(f"{layscf_output}.dropped", mode="w")
 
@@ -629,6 +633,12 @@ for contig in sorted(contig_actual_lines.keys()):
 		end = line[2] - start_pos
 		#sys.stderr.write("For read %s which has been selected to be in position %s we are expecting %d\n"%(line[0], str(read_output_counts[line[0]]), read_actual_counts[line[0]]))
 		if read_actual_counts[line[0]] < 0 or (read_output_counts[line[0]][0] == contig and read_output_counts[line[0]][1] == line[1]):
+			# Placements are sorted by their smaller endpoint. The first emitted
+			# placement determines where packaging puts layout coordinate zero,
+			# including when the earliest candidate was assigned to another piece.
+			if offset_file and contig_assigned_count[contig] == 0:
+				offset = -min(line[1], line[2])
+				print(f"{contig},{offset},{contig_lens[contig]}", file=offset_file)
 			print(f"{line[0]}\t{bgn}\t{end}\t{read_output_counts[line[0]][3]}", file=tig_layout_file)
 			contig_assigned_count[contig] += 1
 	print(f"end", file=tig_layout_file)
@@ -727,6 +737,8 @@ for contig in sorted(contig_pieces.keys()):
 del nameid
 
 tig_layout_file.close()
+if offset_file:
+	offset_file.close()
 scf_layout_file.close()
 nul_layout_file.close()
 

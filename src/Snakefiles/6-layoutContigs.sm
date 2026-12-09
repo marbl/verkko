@@ -143,6 +143,7 @@ rule layoutContigs:
         lengths    = rules.generateLayoutContigsInputs.output.lengths
     output:
         layout     = '{layout_dir}/unitig-popped.layout',
+        offsets    = '{layout_dir}/unitig-popped.offsets.csv',
         scfmap     = '{layout_dir}/unitig-popped.layout.scfmap',
         dropped    = '{layout_dir}/unitig-popped.layout.scfmap.dropped',
         gaps       = '{layout_dir}/gaps.txt'
@@ -181,7 +182,8 @@ fi
   ../{input.paths} \\\\
   ../{input.lengths} \\\\
   ./unitig_initial.layout \\\\
-  ./unitig_initial.layout.scfmap
+  ./unitig_initial.layout.scfmap \\\\
+  ../{output.offsets}.WORKING
 
 if [ "{params.haveONT}" = "True" ] && [ "{params.haveBAM}" = "True" ]; then
    cp ./unitig_initial.layout.scfmap.dropped ../{output.dropped}
@@ -196,6 +198,7 @@ else
 fi
 
 {PYTHON} {VERKKO}/scripts/check_layout_gaps.py < ../{output.layout} > ../{output.gaps}
+mv ../{output.offsets}.WORKING ../{output.offsets}
 EOF
 
 chmod +x ./createLayout.sh

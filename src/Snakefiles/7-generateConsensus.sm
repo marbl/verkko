@@ -187,6 +187,7 @@ rule generateConsensus:
     input:
         package    = '{consensus_dir}/packages/part{nnnn}.cnspack',
         template   = rules.generateConsensusTemplate.output.template,
+        offsets    = rules.buildPackages.output.offsets,
         la_model   = f'{VERKKO}/data/loimi/revio.run-model.tsv',
         tigmap     = rules.buildPackages.output.tigmap,
         packreport = rules.buildPackages.output.packreport,
@@ -237,13 +238,14 @@ fi
 # Loimi refuses to reuse a prefix while any of those files remain.
 for suffix in fasta fasta.fai cram cram.crai draft.fasta end-extensions.tsv \\
               hp-realignment.tsv non-hpc-edits.vcf read-decisions.tsv \\
-              run-calls.tsv summary.json template-offsets.tsv models.tsv; do
+              run-calls.tsv summary.json template-offsets.tsv models.tsv repeat-refinement.tsv; do
    rm -f "{params.output}.\$suffix"
 done
 
 if {VERKKO}/bin/hpc-consensus \\
     --import ../{input.package} \\
     --template-hpc ../{input.template} \\
+    --layout-offsets ../{input.offsets:q} \\
     --output {params.output} \\
     --threads {threads} \\
     --tier "LA=hifi_m*" \\

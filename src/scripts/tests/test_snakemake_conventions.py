@@ -328,6 +328,28 @@ printf 'q\\t1\\t0\\t1\\t+\\tr\\t1\\t0\\t1\\t1\\t49999\\t1\\tid:f:1\\n' >> "$outp
         self.assertNotIn("group:", rules["layoutContigs"])
         self.assertIn("06-layoutContigs|10-consensus", rules["layoutContigs"])
 
+    def test_package_offsets_join_only_packaged_pieces(self):
+        packaging = (SNAKEFILES / "7-buildPackage.sm").read_text()
+        awk = re.search(r"awk '(BEGIN \{\{ print \"tig_id,[^']+)'", packaging).group(1)
+        awk = awk.replace("{{", "{").replace("}}", "}")
+        with tempfile.TemporaryDirectory() as working:
+            root = pathlib.Path(working)
+            (root / "origins").write_text(
+                "piece,template_offset_hpc,template_hpc_length\n"
+                "piece000001,450,2000\npiece000002,-35,400\npiece000003,0,200\n"
+            )
+            (root / "tigmap").write_text(
+                "tigID tig name\n----- --------\n2 piece000001\n4 piece000002\n"
+            )
+            csv = subprocess.run(
+                ["awk", awk, root / "origins", root / "tigmap"],
+                check=True, capture_output=True, text=True
+            ).stdout
+            self.assertEqual(
+                csv, "tig_id,piece,template_offset_hpc,template_hpc_length\n"
+                     "2,piece000001,450,2000\n4,piece000002,-35,400\n"
+            )
+
     def test_loimi_build_and_consensus_modes_are_integrated(self):
         """The parent build and both consensus passes use the Loimi interface."""
         makefile = (SOURCE_ROOT / "Makefile").read_text()

@@ -23,15 +23,19 @@ def consensusLayout(wildcards):
         return '10-consensus/unitig-popped.layout'
     return '06-layoutContigs/unitig-popped.layout'
 
+def consensusLayoutOffsets(wildcards):
+    return consensusLayout(wildcards).rsplit('.', 1)[0] + '.offsets.csv'
 
 checkpoint buildPackages:
     input:
-        hifi        = HIFI_READS,
-        layout      = consensusLayout,
-        ont_subset  = {rules.extractONT.output.ont_subset}    if config['withONT'] == "True" else {rules.emptyfile.output},
-        ont_id_file = {rules.extractONT.output.ont_subset_id} if config['withONT'] == "True" else {rules.emptyfile.output}
+        hifi          = HIFI_READS,
+        layout        = consensusLayout,
+        piece_offsets = consensusLayoutOffsets,
+        ont_subset    = {rules.extractONT.output.ont_subset}    if config['withONT'] == "True" else {rules.emptyfile.output},
+        ont_id_file   = {rules.extractONT.output.ont_subset_id} if config['withONT'] == "True" else {rules.emptyfile.output}
     output:
         tigmap     = "{consensus_dir}/packages.tigName_to_ID.map",
+        offsets    = "{consensus_dir}/packages.offsets.csv",
         finished   = "{consensus_dir}/packages.finished",
         packreport = "{consensus_dir}/packages.report"
     params:
@@ -57,6 +61,13 @@ cat > ./buildPackages.sh <<EOF
 set -e
 
 mkdir -p packages
+# Join only pieces that were assigned a tig ID by packaging.
+awk 'BEGIN {{ print "tig_id,piece,template_offset_hpc,template_hpc_length" }}
+     FILENAME == ARGV[1] {{ if (FNR > 1) {{ split($0, a, ","); offsets[a[1]] = $0 }}; next }}
+     $1 ~ /^[0-9]+$/ && ($2 in offsets) {{ print $1 "," offsets[$2] }}' \
+  ../{input.piece_offsets:q} ../{output.tigmap:q} \
+  > ../{output.offsets:q}.WORKING
+mv ../{output.offsets:q}.WORKING ../{output.offsets:q}
 
 rm -rf ./packages.seqStore
 {VERKKO}/bin/sqStoreCreate \\\\
