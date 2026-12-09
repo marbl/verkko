@@ -115,6 +115,10 @@ fi
 for xx in assembly.*.fasta; do
     if [ -e "\$xx" ]; then cp -p "\$xx" ..; fi
 done
+
+if [ "{config[keep_intermediate]}" = "False" ]; then
+    rm -rf ../03-align/split ../07-consensus/packages.seqStore
+fi
 EOF
 
 chmod +x ./publishAssembly.sh

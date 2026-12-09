@@ -223,6 +223,12 @@ if [ {params.keepinter} = False ] ; then
   echo "Removing intermediate files."
   echo ""
   rm -rf packages
+
+  # Unphased consensus has finished with the ONT splits. In --paths runs
+  # the alignment directory can be a symlink into the source assembly.
+  if [ "{wildcards.consensus_dir}" = "07-consensus" ] && [ "{PHASE_ENABLED}" = "False" ] && [ ! -L ../03-align ]; then
+    rm -rf ../03-align/split
+  fi
 fi
 EOF
 

@@ -101,7 +101,6 @@ rule verkko:
         cns         = INITIAL_OUTPUT_PREFIX + 'assembly.fasta',
         scfmap      = INITIAL_OUTPUT_PREFIX + 'assembly.scfmap'
     params:
-        keepinter   = config['keep_intermediate'],
         cram        = INITIAL_OUTPUT_PREFIX + 'assembly.cram',
         crai        = INITIAL_OUTPUT_PREFIX + 'assembly.cram.crai'
     shell:
@@ -138,12 +137,6 @@ cp -p {input.scfmap}    {output.scfmap}
 if [ -s {input.cram} ]; then
    cp -p {input.cram} {params.cram}
    cp -p {input.crai} {params.crai}
-fi
-
-#  Clean up intermediate files.
-
-if [ {params.keepinter} = "False" ] ; then
-  rm -rf 03-align/split
 fi
         '''
 

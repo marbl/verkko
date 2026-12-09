@@ -53,14 +53,72 @@ checkpoint buildPackages:
         mem_gb = lambda wildcards, input, attempt: getBuildPackageMemoryRequest(attempt),
         time_h = lambda wildcards, input, attempt: getTimeRequest(attempt, 'par')
     shell:
-        '''
+        r'''
 cd {wildcards.consensus_dir}
 
-cat > ./buildPackages.sh <<EOF
+cat > ./buildPackages.sh <<'EOF'
 #!/bin/sh
 set -e
 
 mkdir -p packages
+building=./packages.seqStore.BUILDING
+rm -rf -- "$building"
+trap 'rm -rf -- "$building"' EXIT
+
+if [ "{config[withONT]}" = "True" ] && [ "{config[withBAM]}" = "True" ]; then
+    set -- {params.ont_subset:q}
+    if [ "$#" -eq 0 ]; then
+        echo "Consensus packaging requires the prepared ONT reads in 03-align/split." >&2
+        exit 1
+    fi
+fi
+
+cached=../07-consensus/packages.seqStore
+
+store_inputs() {{
+    printf '%s\n' {params.minread} {params.ont_subset:q} -- {input.hifi:q}
+}}
+
+can_reuse_store() {{
+    [ "{PHASE_ENABLED}" = "True" ] || return 1
+    [ -s "$cached/info" ] || return 1
+    store_inputs | cmp -s "$cached/verkko.inputs" - || return 1
+
+    for reads in {params.ont_subset:q} {input.hifi:q}; do
+        if [ ! -f "$reads" ] || [ "$reads" -nt "$cached/info" ]; then
+            return 1
+        fi
+    done
+
+    {VERKKO}/bin/sqStoreDumpMetaData -S "$cached" -stats >/dev/null 2>&1 || return 1
+}}
+
+store="$building"
+if can_reuse_store; [ "$?" -eq 0 ]; then
+    echo "Reusing stage-7 raw-read store."
+    store="$cached"
+else
+    {VERKKO}/bin/sqStoreCreate \
+      -o "$store" -minlength {params.minread} \
+      -raw -nanopore ont {params.ont_subset:q} -raw -pacbio hifi {input.hifi:q}
+
+    # Stage 7 is the sole writer. Publish the completed store by rename.
+    if [ "{wildcards.consensus_dir}" = "07-consensus" ] && [ "{PHASE_ENABLED}" = "True" ]; then
+        store_inputs > "$store/verkko.inputs"
+        rm -rf -- "$cached"
+        mv -- "$store" "$cached"
+        store="$cached"
+    fi
+fi
+
+{VERKKO}/bin/layoutToPackage \
+    -layout ../{input.layout:q} \
+    -output packages/part###.cnspack \
+    -idmap packages \
+    -partition 0.8 1.5 0.04 \
+    -store "$store" \
+  > ../{output.packreport:q}
+
 # Join only pieces that were assigned a tig ID by packaging.
 awk 'BEGIN {{ print "tig_id,piece,template_offset_hpc,template_hpc_length" }}
      FILENAME == ARGV[1] {{ if (FNR > 1) {{ split($0, a, ","); offsets[a[1]] = $0 }}; next }}
@@ -69,22 +127,6 @@ awk 'BEGIN {{ print "tig_id,piece,template_offset_hpc,template_hpc_length" }}
   > ../{output.offsets:q}.WORKING
 mv ../{output.offsets:q}.WORKING ../{output.offsets:q}
 
-rm -rf ./packages.seqStore
-{VERKKO}/bin/sqStoreCreate \\\\
-  -o packages.seqStore \\\\
-  -minlength {params.minread} \\\\
-  -raw -nanopore ont {params.ont_subset} -raw -pacbio hifi {input.hifi}
-
-{VERKKO}/bin/layoutToPackage \\\\
-    -layout ../{input.layout} \\\\
-    -output packages/part###.cnspack \\\\
-    -idmap  packages \\\\
-    -partition 0.8 1.5 0.04 \\\\
-    -store packages.seqStore \\\\
-  > ../{output.packreport} \\\\
-&& \\\\
-rm -rf ./packages.seqStore \\\\
-&& \\\\
 touch ../{output.finished}
 EOF
 
